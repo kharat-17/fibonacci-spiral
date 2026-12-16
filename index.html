@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fibonacci Snail Spiral</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #1E1E1E;
+      color: #FFFFFF;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input {
+      width: 65px;
+      padding: 6px;
+      font-size: 15px;
+      text-align: center;
+      border-radius: 4px;
+      border: 1px solid #555;
+    }
+    button {
+      padding: 7px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      background-color: #FFB300;
+      color: #000000;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #ffc436;
+    }
+    #sequenceLabel {
+      color: #00FF99;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      margin: 8px 0 12px 0;
+      text-align: center;
+      max-width: 580px;
+      min-height: 20px;
+    }
+    canvas {
+      background-color: #121212;
+      border-radius: 4px;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label for="countInput">How many numbers (1-14):</label>
+    <input id="countInput" type="number" min="1" max="14" value="9" />
+    <button id="drawBtn" type="button">Draw Spiral</button>
+  </div>
+
+  <div id="sequenceLabel"></div>
+  <canvas id="drawingCanvas" width="580" height="540"></canvas>
+
+  <script>
+    const countInput = document.getElementById("countInput");
+    const drawBtn = document.getElementById("drawBtn");
+    const sequenceLabel = document.getElementById("sequenceLabel");
+    const canvas = document.getElementById("drawingCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let animationTimer = null;
+
+    function generateFibonacci(howMany) {
+      const fib = [1, 1];
+      while (fib.length < howMany) {
+        fib.push(fib[fib.length - 1] + fib[fib.length - 2]);
+      }
+      return fib.slice(0, howMany);
+    }
+
+    function drawFibonacciSnail() {
+      if (animationTimer) {
+        clearTimeout(animationTimer);
+      }
+
+      const rawValue = countInput.value.trim();
+      if (!/^-?\d+$/.test(rawValue)) {
+        sequenceLabel.textContent = "Please enter a valid whole number.";
+        return;
+      }
+
+      const howMany = parseInt(rawValue, 10);
+      if (howMany < 1 || howMany > 14) {
+        sequenceLabel.textContent = "Please enter a number between 1 and 14.";
+        return;
+      }
+
+      // 1. Generate Fibonacci sequence
+      const fibNumbers = generateFibonacci(howMany);
+      sequenceLabel.textContent = "Fibonacci Sequence: " + fibNumbers.join(", ");
+
+      // 2. Clear canvas and start from center (matching turtle starting position)
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const largestNumber = fibNumbers[fibNumbers.length - 1];
+      const scaleFactor = 220 / largestNumber;
+
+      // Turtle starts at (0, 0) in center with heading 0 (right)
+      let x = canvas.width / 2;
+      let y = canvas.height / 2;
+      let heading = 0; // in degrees, counter-clockwise like turtle
+
+      let index = 0;
+
+      function drawNextStep() {
+        if (index >= fibNumbers.length) return;
+
+        const boxSize = fibNumbers[index] * scaleFactor;
+
+        // Draw square box (#444444, width 1) matching turtle loop
+        ctx.save();
+        ctx.strokeStyle = "#444444";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+
+        let sx = x;
+        let sy = y;
+        let sheading = heading;
+        ctx.moveTo(sx, sy);
+
+        for (let i = 0; i < 4; i++) {
+          const rad = (-sheading * Math.PI) / 180;
+          sx += boxSize * Math.cos(rad);
+          sy += boxSize * Math.sin(rad);
+          ctx.lineTo(sx, sy);
+          sheading = (sheading + 90) % 360;
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw 90-degree quarter-circle curve (#FFB300, width 3) matching turtle.circle(boxSize, 90)
+        // Left of current heading is 90 deg counter-clockwise; in canvas y goes down, so angle is (-heading - 90) deg
+        const centerAngleRad = ((-heading - 90) * Math.PI) / 180;
+        const cx = x + boxSize * Math.cos(centerAngleRad);
+        const cy = y + boxSize * Math.sin(centerAngleRad);
+
+        // Start angle from center to current pen (x, y)
+        const startAngle = Math.atan2(y - cy, x - cx);
+        // Turtle turns left (counter-clockwise), which is counter-clockwise in canvas too
+        const endAngle = startAngle - Math.PI / 2;
+
+        ctx.save();
+        ctx.strokeStyle = "#FFB300";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, boxSize, startAngle, endAngle, true);
+        ctx.stroke();
+        ctx.restore();
+
+        // Update pen position to end of 90-degree arc and heading +90 deg
+        x = cx + boxSize * Math.cos(endAngle);
+        y = cy + boxSize * Math.sin(endAngle);
+        heading = (heading + 90) % 360;
+
+        index++;
+        animationTimer = setTimeout(drawNextStep, 350);
+      }
+
+      drawNextStep();
+    }
+
+    drawBtn.addEventListener("click", drawFibonacciSnail);
+    countInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") drawFibonacciSnail();
+    });
+
+    // Draw initial spiral on load
+    drawFibonacciSnail();
+  </script>
+</body>
+</html>
